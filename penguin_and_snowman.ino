@@ -8,6 +8,27 @@
 #define LED_TYPE WS2811
 #define COLOR_ORDER RGB 
 
+// Set to 1 for quick off/on transitions and 0.1 s off pauses, 0 for original timings
+#define QUICK_OFF_ON_MODE 1
+
+#if QUICK_OFF_ON_MODE
+  #define SPREADOFF_HOLD_MS()      100UL
+  #define FADEOUT_HOLD_MS()        100UL
+  #define SPOTSOFF_HOLD_MS()       100UL
+  #define SPREADOFF_START_DELAY_MS 100
+  #define SPREAD_STEP_DELAY_MS     100
+  #define FADE_STEP_DELAY_MS       100
+  #define SPOTS_STEP_DELAY_MS      15   // kept below original 50 ms so 260 LEDs don't slow down
+#else
+  #define SPREADOFF_HOLD_MS()      (random(3, 5) * 1000UL)
+  #define FADEOUT_HOLD_MS()        (random(2, 4) * 1000UL)
+  #define SPOTSOFF_HOLD_MS()       (random(2, 4) * 1000UL)
+  #define SPREADOFF_START_DELAY_MS 2500
+  #define SPREAD_STEP_DELAY_MS     250
+  #define FADE_STEP_DELAY_MS       250
+  #define SPOTS_STEP_DELAY_MS      50
+#endif
+
 
 CRGB display[DISPLAY_CNT];
 CRGB snowman[S_HEAD_END - S_B_BODY_START]; //snowman array now merged into 1
@@ -52,6 +73,7 @@ int animation_select = 0;
 int animation_select_old = -1;
 int animation_state = ANIMATION_STATE_NEW;
 int animation_segment_time = 0; //number of seconds it stays here
+unsigned long off_hold_ms = 0; //off-state pause in milliseconds
 int selected_light_chase = 0; //object that will have the light chase on it
 uint8_t fade_counter = 0;
 
@@ -675,7 +697,7 @@ void loop() {
         Serial.println("STARTING_LED");
 
         // Serial.println(pos_rand);
-        delay(250);
+        delay(SPREAD_STEP_DELAY_MS);
         animation_state = ANIMATION_STATE_RUNNING;
         Serial.println("ANIMATION_STATE_RUNNING");
         break;
@@ -897,7 +919,7 @@ void loop() {
           next_on_sequence();
         }
       }
-      delay(250);
+      delay(SPREAD_STEP_DELAY_MS);
 
       break;
     case ANIMATION_SPREADOFF:
@@ -934,7 +956,7 @@ void loop() {
         p_umbrella[pos_rand] = CRGB::Black;
         Serial.println("STARTING_LED");
         Serial.println(pos_rand);
-        delay(2500); //have a little bit of black out timing
+        delay(SPREADOFF_START_DELAY_MS); //have a little bit of black out timing
         animation_state = ANIMATION_STATE_RUNNING;
         Serial.println("ANIMATION_STATE_RUNNING");
         Serial.println(pos_rand);
@@ -1085,18 +1107,18 @@ void loop() {
         
         if (animation_state == ANIMATION_STATE_DONE) {//if no more LEDs to turn off
           animation_timer = millis(); //setup timer for how long to display this
-          animation_segment_time = random(3,5);
+          off_hold_ms = SPREADOFF_HOLD_MS();
           Serial.println("SPREADOFF complete, now waiting");
           break;
         }
       }
 
       if (animation_state == ANIMATION_STATE_DONE){
-        if (animation_timer + (animation_segment_time * 1000) < millis()){//if waited a good amount of time afterwards
+        if (animation_timer + off_hold_ms < millis()){//if waited a good amount of time afterwards
           next_off_sequence();
         }
       }
-      delay(250);
+      delay(SPREAD_STEP_DELAY_MS);
       break; //end of ANIMATION_SPREADOFF
     case ANIMATION_LIGHTCHASE:
       
@@ -1237,7 +1259,7 @@ void loop() {
           animation_state = ANIMATION_STATE_DONE;
           all_pixel_off(); //set to default colours
           animation_timer = millis(); //setup timer for how long to display this
-          animation_segment_time = random(2,4);
+          off_hold_ms = FADEOUT_HOLD_MS();
           Serial.println("FADEOUT complete, now waiting");
           break;
         }
@@ -1245,11 +1267,11 @@ void loop() {
       if (animation_state == ANIMATION_STATE_DONE){
         // update_umbrellas();
         // Serial.println("Fadeoutdone");
-        if (animation_timer + (animation_segment_time * 1000) < millis()){//if waited a good amount of time afterwards
+        if (animation_timer + off_hold_ms < millis()){//if waited a good amount of time afterwards
             next_off_sequence();
         }
       }
-      delay(250);   
+      delay(FADE_STEP_DELAY_MS);   
       break;
     case ANIMATION_FADEIN:
       // Serial.println(fade_counter);
@@ -1317,7 +1339,7 @@ void loop() {
             next_on_sequence();
         }
       }
-      delay(250);
+      delay(FADE_STEP_DELAY_MS);
       break;
     case ANIMATION_SPOTSON: 
       //random ones light up one by one until all have
@@ -1485,7 +1507,7 @@ void loop() {
             next_on_sequence();
         }
       }
-      delay(50); //dont want a long delay otherwise will take ages to colour in all 260 leds in longest chain
+      delay(SPOTS_STEP_DELAY_MS); //dont want a long delay otherwise will take ages to colour in all 260 leds in longest chain
         //should scale this with how many are turned on per cycle
       break;
     case ANIMATION_SPOTSOFF:
@@ -1646,7 +1668,7 @@ void loop() {
           animation_state = ANIMATION_STATE_DONE;
           all_pixel_off(); //set to default colours
           animation_timer = millis(); //setup timer for how long to display this
-          animation_segment_time = random(2,4);//TODO set appropriate value
+          off_hold_ms = SPOTSOFF_HOLD_MS();//TODO set appropriate value
           Serial.println("SPOTSOFF complete, now waiting");
           break;
         }
@@ -1654,11 +1676,11 @@ void loop() {
 
       if (animation_state == ANIMATION_STATE_DONE){
         // Serial.println("time check");
-        if (animation_timer + (animation_segment_time * 1000) < millis()){//if waited a good amount of time afterwards
+        if (animation_timer + off_hold_ms < millis()){//if waited a good amount of time afterwards
             next_off_sequence();
         }
       }
-      delay(50); //dont want a long delay otherwise will take ages to colour in all 260 leds in longest chain
+      delay(SPOTS_STEP_DELAY_MS); //dont want a long delay otherwise will take ages to colour in all 260 leds in longest chain
         //should scale this with how many are turned on per cycle
       break;
     case ANIMATION_NONE: //not used
